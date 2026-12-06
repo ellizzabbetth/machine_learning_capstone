@@ -1,0 +1,3 @@
+group,n,positives,mean_prob_neg,median_prob_neg,FPR@thr,mean_prob_pos,AUC
+high (likely devices),379,3,0.445,0.389,0.024,0.65,0.926
+low,15395,206,0.446,0.388,0.034,0.507,0.661
