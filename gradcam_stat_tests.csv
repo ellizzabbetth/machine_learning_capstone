@@ -1,0 +1,9 @@
+metric,test,p
+lung_enrichment,positives vs random negatives (Mann-Whitney),0.944
+lung_enrichment,false positives vs random negatives (Mann-Whitney),0.0052
+lung_enrichment,positives vs uniform = 1.0 (Wilcoxon signed-rank),0.498
+lung_enrichment,false positives vs uniform = 1.0 (Wilcoxon signed-rank),0.0153
+border_enrichment,positives vs random negatives (Mann-Whitney),0.5091
+border_enrichment,false positives vs random negatives (Mann-Whitney),0.1002
+border_enrichment,positives vs uniform = 1.0 (Wilcoxon signed-rank),0.1536
+border_enrichment,false positives vs uniform = 1.0 (Wilcoxon signed-rank),0.0696
