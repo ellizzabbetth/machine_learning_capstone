@@ -8,20 +8,21 @@ Machine Learning Engineer capstone project. A VGG16 model, fine-tuned in two sta
 
 | Path | Description |
 |---|---|
-| `capstone_final.ipynb` | The main notebook: report text, code, outputs, statistical analysis and charts |
-| `project_report.pdf` | Written project report (11 pages) covering definition, analysis, methodology, results and conclusion |
-| `code/preprocess.py` | SageMaker Processing script: patient-level split, 224x224 grayscale PNGs, manifests (written by the notebook) |
-| `code/train.py` | SageMaker training script: VGG16 / DenseNet121 / ResNet50, two-stage fine-tuning, early stopping on AP (written by the notebook) |
-| `code/inference.py` | Inference script used for local scoring of the test set (written by the notebook) |
-| `images/` | All figures produced by the notebook (see below) |
-| `csv/` | All tables produced by the notebook (see below) |
-| `state.json` | Saved S3 locations and job names so the notebook survives restarts (created at run time) |
-
-The `code/` folder and `state.json` are created in `~/SageMaker` when the notebook is run; they are not stored separately in this folder.
+| `capstone_final.ipynb` | The main notebook: report text, code, saved outputs, statistical analysis and charts |
+| `project_report.pdf` | Written project report, built from the notebook's figures and tables with `build_report.py` |
+| `build_report.py` | Rebuilds `project_report.pdf` from `images/` and `csv/` (Grad-CAM and false-positive numbers are computed from the CSVs) |
+| `check_submission.py` | Checks that every file listed in this README exists and that the notebook has no stale cells |
+| `code/preprocess.py` | SageMaker Processing script: patient-level split, 224x224 grayscale PNGs, manifests (supplied; launched by the notebook) |
+| `code/train.py` | SageMaker training script: VGG16 / DenseNet121 / ResNet50, two-stage fine-tuning, early stopping on AP (**written by the notebook** in Phases 4-6) |
+| `code/inference.py` | Inference script used for local scoring of the test set (supplied; used by the notebook) |
+| `code/requirements.txt` | Python dependencies for the scripts |
+| `images/` | Figures produced by the notebook (listed below) |
+| `csv/` | Tables produced by the notebook (listed below) |
+| `state.json` | Saved S3 locations and job names so the notebook survives restarts (created at run time; not needed to read the results) |
 
 ## Results
 
-Held-out test set: 15,774 images, 4,400 patients, 209 positives (1.32% prevalence). Threshold 0.6722 was chosen on the validation set only. Intervals are 95% patient-level bootstrap intervals (2,000 resamples).
+Held-out test set: 15,774 images, 4,400 patients, 209 positives (1.32% prevalence). The threshold 0.6722 was chosen on the validation set only. Intervals are 95% patient-level bootstrap intervals (2,000 resamples).
 
 | Metric | Estimate | 95% CI | Reference |
 |---|---:|---|---|
@@ -30,6 +31,8 @@ Held-out test set: 15,774 images, 4,400 patients, 209 positives (1.32% prevalenc
 | Recall | 0.0957 | 0.0545 to 0.1422 | |
 | Precision | 0.0362 | 0.0216 to 0.0519 | |
 | F1 | 0.0525 | 0.0317 to 0.0719 | CheXNet radiologists 0.387 (different test set) |
+
+Confusion matrix at the validation threshold: TP = 20, FP = 533, FN = 189, TN = 15,032.
 
 | Solution | Val AP | Test AP | Test AUC |
 |---|---:|---:|---:|
@@ -42,21 +45,22 @@ Held-out test set: 15,774 images, 4,400 patients, 209 positives (1.32% prevalenc
 **Key limitations.**
 - Labels are text-mined from radiology reports, so they are noisy.
 - AP (portable) films are over-represented among positives. At the chosen threshold the false-positive rate is 8.5% on AP films versus 0.5% on PA films, and recall on PA films is 0 of 107.
-- Grad-CAM does not show consistent focus on the lungs for true positives.
+- Grad-CAM evidence is qualitative: it uses a rough two-ellipse lung mask and 20 images per group (only 20 true positives exist at the chosen threshold). The notebook and report give the lung and border statistics for four groups: true positives, false negatives, true negatives and top false positives.
+- Predicted probabilities are not calibrated: almost no test predictions fall below about 0.38.
 - Only 209 test positives, one backbone, one seed, one institution.
 
 ## Environment
 
 - **Notebook instance:** an Amazon SageMaker notebook instance with the `conda_pytorch` kernel (Python 3.10) and an IAM role with access to S3 and SageMaker.
-- **Processing job:** `ml.c5.4xlarge`.
-- **Training job:** `ml.g4dn.xlarge` GPU, SageMaker PyTorch estimator, framework 2.1, Python 3.10 (about 8,400 seconds, roughly 2.3 GPU-hours).
-- **Python packages used in the notebook:** `sagemaker`, `boto3`, `torch`, `torchvision`, `numpy`, `pandas`, `scikit-learn`, `scipy`, `matplotlib`, `Pillow`.
+- **Processing job:** `ml.c5.4xlarge`. **Training job:** `ml.g4dn.xlarge` GPU, SageMaker PyTorch estimator, framework 2.1, Python 3.10 (about 8,400 seconds).
+- **Python packages used in the notebook:** `sagemaker`, `boto3`, `torch`, `torchvision`, `numpy`, `pandas`, `scikit-learn`, `scipy`, `matplotlib`, `Pillow` (see `code/requirements.txt` for the script dependencies).
+- **Report builder (any machine):** `pip install reportlab pillow pandas scipy`.
 - **Seed:** `SEED = 42`.
 - **Cost:** training and processing are billable. Phase 8 of the notebook deletes endpoints, endpoint configurations and models and verifies that none remain.
 
 ## Data
 
-NIH ChestX-ray14 (Wang et al., 2017): 112,120 frontal chest X-rays from about 30,000 patients, with 14 thoracic finding labels mined from radiology reports. This project obtains the images and `Data_Entry_2017_v2020.csv` from a pinned commit of the Hugging Face mirror `alkzar90/NIH-Chest-X-ray-dataset`. The target is binary: 1 if `Pneumonia` appears in `Finding Labels`, otherwise 0. Please check the dataset's original terms of use before redistributing any images.
+NIH ChestX-ray14 (Wang et al., 2017): 112,120 frontal chest X-rays from about 30,000 patients, with 14 thoracic finding labels mined from radiology reports. The notebook obtains the images and `Data_Entry_2017_v2020.csv` from a pinned commit of the Hugging Face mirror `alkzar90/NIH-Chest-X-ray-dataset`. The target is binary: 1 if `Pneumonia` appears in `Finding Labels`, otherwise 0. Check the dataset's original terms of use before redistributing any images.
 
 | Split | Images | Patients | Positives | Prevalence |
 |---|---:|---:|---:|---:|
@@ -66,18 +70,23 @@ NIH ChestX-ray14 (Wang et al., 2017): 112,120 frontal chest X-rays from about 30
 
 ## How to run
 
-1. Create a SageMaker notebook instance, open a terminal, and place `capstone_final.ipynb` in `~/SageMaker`.
-2. Open the notebook with the `conda_pytorch` kernel and run the cells **in order**. The notebook creates the `images/` and `csv/` folders in its own directory.
+1. Create a SageMaker notebook instance, open a terminal, and place `capstone_final.ipynb` and the `code/` folder in `~/SageMaker`.
+2. Open the notebook with the `conda_pytorch` kernel and run the cells **in order** (**Restart and Run All**). The notebook creates the `images/` and `csv/` folders next to itself.
 3. **Phase 0:** sets `SEED`, paths and loads or creates `state.json`.
-4. **Phases 1-3:** downloads and processes the data. The cell is safe to re-run. It skips work if a valid split already exists in S3 and re-attaches to a running job. Set `FORCE_PREPROCESSING = True` only to rebuild the split.
-5. **Phases 4-6:** writes `code/train.py` and launches training. Training is skipped when a matching model already exists (`RUN_TRAINING = False`). Set `FORCE_TRAINING = True` to retrain.
-6. **Phase 7:** scores the test set locally from the saved model, then runs the metrics, evaluation charts, statistical analysis (patient-level bootstrap), Grad-CAM, false-positive label analysis and view/device analysis. Test predictions are cached so inference is not repeated.
+4. **Phases 1-3:** downloads and processes the data. The cell is safe to re-run: it skips work if a valid split already exists in S3 and re-attaches to a running job. Set `FORCE_PREPROCESSING = True` only to rebuild the split.
+5. **Phases 4-6:** writes `code/train.py` and launches training. Training is skipped when a model matching the current data and code already exists. Set `FORCE_TRAINING = True` to retrain anyway (`RUN_TRAINING` is computed automatically).
+6. **Phase 7:** scores the test set locally from the saved model (predictions are cached), then runs the metrics, evaluation charts, statistical analysis, Grad-CAM, false-positive label analysis and view/device analysis.
 7. **Phase 8:** deletes any endpoint, endpoint configuration and model and verifies that none remain.
-8. Re-run the notebook from the top (**Restart and Run All**) and save it with its outputs before sharing.
+8. Save the notebook with its outputs, then copy `images/` and `csv/` next to `build_report.py` and run:
 
-The first full run downloads the dataset from Hugging Face and needs several hours and enough S3 space for the raw archives; later runs reuse cached results.
+```bash
+python check_submission.py          # verifies files and stale cells
+python build_report.py --root . --out project_report.pdf
+```
 
-## Figures in `images/`
+The first full run downloads the dataset from Hugging Face and needs several hours and enough S3 space for the raw archives; later runs reuse cached results. Re-running only the Grad-CAM, false-positive and summary cells takes a few minutes and uses the cached test predictions and saved model.
+
+## Figures in `images/` (14 files)
 
 | File | Content |
 |---|---|
@@ -88,24 +97,33 @@ The first full run downloads the dataset from Hugging Face and needs several hou
 | `bootstrap_distributions.png` | Bootstrap distribution of each metric with reference lines |
 | `model_vs_baseline.png` | Paired differences between the image model and the metadata baseline |
 | `subgroup_performance.png` | AUC and AP by view position and sex |
-| `false_positive_labels.png` | NIH labels among false positives and false positives per patient |
+| `false_positive_labels.png` | NIH labels among false positives versus true negatives; false positives per patient |
 | `view_position_summary.png` | AP versus PA false-positive rate, mean score and AUC |
-| `gradcam_positives.png`, `gradcam_random_negatives.png`, `gradcam_top_false_positives.png` | Grad-CAM montages |
-| `gradcam_enrichment_boxplot.png` | Grad-CAM lung and border enrichment statistics |
+| `gradcam_positives.png` | Grad-CAM for the 20 true positives |
+| `gradcam_false_negatives.png` | Grad-CAM for a random sample of 20 false negatives |
+| `gradcam_random_negatives.png` | Grad-CAM for 20 random true negatives |
+| `gradcam_top_false_positives.png` | Grad-CAM for the 20 highest-scoring false positives |
+| `gradcam_enrichment_boxplot.png` | Lung and border enrichment by group; patients behind the top false positives |
 
-## Tables in `csv/`
+## Tables in `csv/` (18 files, plus one conditional)
 
 | File | Content |
 |---|---|
 | `eda_split_summary.csv` | Split sizes, prevalence and demographics |
 | `training_history.csv` | Per-epoch training and validation metrics |
-| `test_metrics_point_estimates.csv`, `test_metrics_with_ci.csv` | Test metrics, with bootstrap intervals |
+| `test_metrics_point_estimates.csv` | Test metrics at the validation threshold |
+| `test_metrics_with_ci.csv` | Test metrics with patient-level bootstrap intervals |
 | `threshold_sweep.csv` | Precision, recall and F1 by threshold |
-| `model_vs_chance.csv`, `model_vs_baseline.csv` | Significance results against chance and against the baseline |
+| `model_vs_chance.csv`, `model_vs_baseline.csv` | Significance against chance and against the metadata baseline |
 | `subgroup_ci.csv`, `subgroup_patient_gender.csv`, `subgroup_view_position.csv` | Subgroup performance |
-| `gradcam_heat_metrics.csv`, `gradcam_stat_tests.csv` | Grad-CAM heat statistics and tests |
-| `fp_label_frequency.csv` | NIH label frequency among false positives versus all negatives |
-| `view_position_summary.csv`, `device_proxy_summary.csv`, `device_annotation_template.csv` | View and device analysis; template for manual device labelling |
+| `gradcam_heat_metrics.csv` | Per-image Grad-CAM heat metrics (four groups) |
+| `gradcam_group_counts.csv` | Images, distinct patients and valid CAM maps per group |
+| `gradcam_stat_tests.csv` | Mann-Whitney and Wilcoxon tests on enrichment |
+| `fp_label_frequency.csv` | NIH label frequency among false positives versus true negatives |
+| `fp_vs_tn_stats.csv` | Odds ratio, clustered CI, patients behind the false positives |
+| `view_position_summary.csv` | AP versus PA summary |
+| `device_annotation_template.csv` | Template for manual device labelling |
+| `device_proxy_summary.csv` | Device-proxy comparison (written only when the proxy yields two groups) |
 
 ## References
 
